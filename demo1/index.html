@@ -1,0 +1,1557 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Digital Library Portal</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&amp;family=Source+Sans+Pro:wght@300;400;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    .font-display { font-family: 'Playfair Display', serif; }
+    .font-body { font-family: 'Source Sans Pro', sans-serif; }
+    .book-card:hover { transform: translateY(-8px); }
+    .gradient-bg { background: linear-gradient(135deg, #1e3a5f 0%, #0d1f33 100%); }
+    .glass-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); }
+    .btn-primary { background: linear-gradient(135deg, #d4a574 0%, #c4956a 100%); }
+    .btn-primary:hover { background: linear-gradient(135deg, #c4956a 0%, #b4855a 100%); }
+    .status-pending { background: #fef3c7; color: #92400e; }
+    .status-approved { background: #d1fae5; color: #065f46; }
+    .status-rejected { background: #fee2e2; color: #991b1b; }
+    .status-returned { background: #e0e7ff; color: #3730a3; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+    .toast { animation: slideIn 0.3s ease-out; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(212, 165, 116, 0.5); } 50% { box-shadow: 0 0 40px rgba(212, 165, 116, 0.8); } }
+    @keyframes bounce-pop { 0% { transform: scale(0); opacity: 0; } 50% { transform: scale(1.2); } 100% { transform: scale(1); opacity: 1; } }
+    @keyframes float-up { 0% { transform: translateY(0) rotateZ(0deg); opacity: 1; } 100% { transform: translateY(-100px) rotateZ(360deg); opacity: 0; } }
+    @keyframes shimmer { 0% { background-position: -1000px 0; } 100% { background-position: 1000px 0; } }
+    @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .glow-pulse { animation: pulse-glow 2s infinite; }
+    .pop-in { animation: bounce-pop 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
+    .float-away { animation: float-up 1.5s ease-out forwards; }
+    .shimmer-text { background: linear-gradient(90deg, #d4a574 0%, #fff 50%, #d4a574 100%); background-size: 1000px 100%; animation: shimmer 2s infinite; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .spin { animation: spin-slow 2s linear infinite; }
+    .level-badge { background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%); box-shadow: 0 0 20px rgba(251, 191, 36, 0.5); }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+ </head>
+ <body class="h-full font-body bg-slate-50">
+  <div id="app" class="h-full overflow-auto"><!-- Toast Container -->
+   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2"></div><!-- Navigation -->
+   <nav id="main-nav" class="gradient-bg text-white shadow-xl sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+     <div class="flex justify-between items-center h-16">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('home')">
+       <svg class="w-8 h-8 text-amber-400" fill="currentColor" viewbox="0 0 24 24"><path d="M12 2L2 7v10c0 5.55 3.84 9.74 10 11 6.16-1.26 10-5.45 10-11V7l-10-5zm-1 6h2v2h-2V8zm0 4h2v6h-2v-6z" /> <path d="M4 19.5v-15l8-4 8 4v15l-8 4-8-4z" fill="none" stroke="currentColor" stroke-width="1" /> <rect x="7" y="8" width="10" height="2" rx="0.5" /> <rect x="7" y="11" width="10" height="2" rx="0.5" /> <rect x="7" y="14" width="6" height="2" rx="0.5" />
+       </svg><span id="nav-title" class="font-display text-xl font-bold">Alexandria Library</span>
+      </div>
+      <div class="hidden md:flex items-center gap-6"><button onclick="navigateTo('home')" class="hover:text-amber-400 transition-colors">Home</button> <button onclick="navigateTo('books')" class="hover:text-amber-400 transition-colors">Browse Books</button> <button onclick="navigateTo('categories')" class="hover:text-amber-400 transition-colors">Categories</button> <button onclick="navigateTo('about')" class="hover:text-amber-400 transition-colors">About</button> <button onclick="navigateTo('faq')" class="hover:text-amber-400 transition-colors">FAQ</button> <button onclick="navigateTo('contact')" class="hover:text-amber-400 transition-colors">Contact</button>
+       <div id="nav-auth-section"></div>
+      </div><button id="mobile-menu-btn" class="md:hidden p-2" onclick="toggleMobileMenu()">
+       <svg class="w-6 h-6" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+       </svg></button>
+     </div>
+    </div><!-- Mobile Menu -->
+    <div id="mobile-menu" class="hidden md:hidden bg-slate-800 pb-4 px-4"><button onclick="navigateTo('home')" class="block w-full text-left py-2 hover:text-amber-400">Home</button> <button onclick="navigateTo('books')" class="block w-full text-left py-2 hover:text-amber-400">Browse Books</button>
+     <div id="mobile-auth-section" class="mt-2 pt-2 border-t border-slate-700"></div>
+    </div>
+   </nav><!-- Main Content -->
+   <main id="main-content" class="min-h-screen"></main><!-- Footer -->
+   <footer class="gradient-bg text-white py-8 mt-12">
+    <div class="max-w-7xl mx-auto px-4 text-center">
+     <p id="footer-text" class="text-slate-300">© 2024 Alexandria Library. Nurturing minds through knowledge.</p>
+    </div>
+   </footer><!-- Modal Container -->
+   <div id="modal-container" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/50" onclick="closeModal()"></div>
+    <div id="modal-content" class="relative glass-card rounded-2xl shadow-2xl max-w-md w-full max-h-[90%] overflow-auto"></div>
+   </div>
+  </div>
+  <script>
+    // ==================== STATE MANAGEMENT ====================
+    const defaultConfig = {
+      library_name: 'Alexandria Library',
+      welcome_message: 'Discover Your Next Great Read',
+      footer_text: '© 2024 Alexandria Library. Nurturing minds through knowledge.',
+      background_color: '#0d1f33',
+      surface_color: '#ffffff',
+      text_color: '#1e293b',
+      primary_action_color: '#d4a574',
+      secondary_action_color: '#1e3a5f'
+    };
+    
+    let config = { ...defaultConfig };
+    let currentUser = null;
+    let allData = [];
+    let currentView = 'home';
+    let searchQuery = '';
+    let selectedCategory = 'all';
+    let availabilityFilter = 'all';
+    let viewMode = 'grid';
+    let currentPage = 1;
+    const booksPerPage = 8;
+    
+    // Gamification system
+    let userPoints = 0;
+    let userLevel = 1;
+    let achievements = {
+      firstBorrow: false,
+      bookworm: false, // 5 books borrowed
+      speedReader: false, // Return 3 books early
+      explorer: false, // Borrow from 3+ categories
+      collector: false, // 10 books borrowed
+      superFan: false // 25 books borrowed
+    };
+    
+    // Reference book data
+    const booksData = [
+      { id: '1', title: 'The Great Gatsby', author: 'F. Scott Fitzgerald', category: 'Fiction', description: 'A story of decadence and excess, Gatsby explores the American Dream in the Jazz Age.', isbn: '978-0743273565', cover: '📖', totalCopies: 3, availableCopies: 2 },
+      { id: '2', title: 'A Brief History of Time', author: 'Stephen Hawking', category: 'Science', description: 'Explore the cosmos and the nature of time with one of the greatest minds.', isbn: '978-0553380163', cover: '🔬', totalCopies: 2, availableCopies: 1 },
+      { id: '3', title: 'Sapiens', author: 'Yuval Noah Harari', category: 'History', description: 'A sweeping narrative of humankind from the Stone Age to the present.', isbn: '978-0062316097', cover: '🌍', totalCopies: 4, availableCopies: 3 },
+      { id: '4', title: 'Clean Code', author: 'Robert C. Martin', category: 'Technology', description: 'A handbook of agile software craftsmanship for developers.', isbn: '978-0132350884', cover: '💻', totalCopies: 5, availableCopies: 4 },
+      { id: '5', title: 'Pride and Prejudice', author: 'Jane Austen', category: 'Fiction', description: 'A witty romance that critiques the British landed gentry at the turn of the 19th century.', isbn: '978-0141439518', cover: '💕', totalCopies: 3, availableCopies: 2 },
+      { id: '6', title: 'Thinking, Fast and Slow', author: 'Daniel Kahneman', category: 'Non-fiction', description: 'An exploration of the two systems that drive the way we think.', isbn: '978-0374533557', cover: '🧠', totalCopies: 2, availableCopies: 0 },
+      { id: '7', title: 'The Selfish Gene', author: 'Richard Dawkins', category: 'Science', description: 'A revolutionary look at evolution from the gene perspective.', isbn: '978-0198788607', cover: '🧬', totalCopies: 3, availableCopies: 2 },
+      { id: '8', title: 'The Art of War', author: 'Sun Tzu', category: 'History', description: 'Ancient Chinese military treatise on strategy and tactics.', isbn: '978-1599869773', cover: '⚔️', totalCopies: 4, availableCopies: 4 },
+      { id: '9', title: '1984', author: 'George Orwell', category: 'Fiction', description: 'A dystopian masterpiece about totalitarianism and surveillance.', isbn: '978-0451524935', cover: '👁️', totalCopies: 5, availableCopies: 3 },
+      { id: '10', title: 'The Lean Startup', author: 'Eric Ries', category: 'Technology', description: 'How constant innovation creates radically successful businesses.', isbn: '978-0307887894', cover: '🚀', totalCopies: 3, availableCopies: 2 },
+      { id: '11', title: 'Atomic Habits', author: 'James Clear', category: 'Non-fiction', description: 'An easy and proven way to build good habits and break bad ones.', isbn: '978-0735211292', cover: '⚡', totalCopies: 4, availableCopies: 1 },
+      { id: '12', title: 'The Origin of Species', author: 'Charles Darwin', category: 'Science', description: 'The foundation of evolutionary biology and natural selection.', isbn: '978-0451529060', cover: '🦎', totalCopies: 2, availableCopies: 2 }
+    ];
+    
+    const categories = ['Fiction', 'Non-fiction', 'Science', 'History', 'Technology'];
+    
+    // ==================== SDK INITIALIZATION ====================
+    const dataHandler = {
+      onDataChanged(data) {
+        allData = data;
+        renderCurrentView();
+      }
+    };
+    
+    async function initApp() {
+      // Initialize Element SDK
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange: async (newConfig) => {
+            config = { ...config, ...newConfig };
+            applyConfig();
+          },
+          mapToCapabilities: (cfg) => ({
+            recolorables: [
+              { get: () => cfg.background_color || defaultConfig.background_color, set: (v) => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+              { get: () => cfg.surface_color || defaultConfig.surface_color, set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+              { get: () => cfg.text_color || defaultConfig.text_color, set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+              { get: () => cfg.primary_action_color || defaultConfig.primary_action_color, set: (v) => { cfg.primary_action_color = v; window.elementSdk.setConfig({ primary_action_color: v }); } },
+              { get: () => cfg.secondary_action_color || defaultConfig.secondary_action_color, set: (v) => { cfg.secondary_action_color = v; window.elementSdk.setConfig({ secondary_action_color: v }); } }
+            ],
+            borderables: [],
+            fontEditable: undefined,
+            fontSizeable: undefined
+          }),
+          mapToEditPanelValues: (cfg) => new Map([
+            ['library_name', cfg.library_name || defaultConfig.library_name],
+            ['welcome_message', cfg.welcome_message || defaultConfig.welcome_message],
+            ['footer_text', cfg.footer_text || defaultConfig.footer_text]
+          ])
+        });
+      }
+      
+      // Initialize Data SDK
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error('Failed to initialize data SDK');
+        }
+      }
+      
+      applyConfig();
+      renderCurrentView();
+    }
+    
+    function applyConfig() {
+      document.getElementById('nav-title').textContent = config.library_name || defaultConfig.library_name;
+      document.getElementById('footer-text').textContent = config.footer_text || defaultConfig.footer_text;
+      
+      // Apply colors
+      const bgColor = config.background_color || defaultConfig.background_color;
+      const surfaceColor = config.surface_color || defaultConfig.surface_color;
+      const textColor = config.text_color || defaultConfig.text_color;
+      const primaryColor = config.primary_action_color || defaultConfig.primary_action_color;
+      const secondaryColor = config.secondary_action_color || defaultConfig.secondary_action_color;
+      
+      document.documentElement.style.setProperty('--bg-color', bgColor);
+      document.documentElement.style.setProperty('--surface-color', surfaceColor);
+      document.documentElement.style.setProperty('--text-color', textColor);
+      document.documentElement.style.setProperty('--primary-color', primaryColor);
+      document.documentElement.style.setProperty('--secondary-color', secondaryColor);
+    }
+    
+    // ==================== NAVIGATION ====================
+    function navigateTo(view, data = null) {
+      currentView = view;
+      if (data) {
+        window.viewData = data;
+      }
+      currentPage = 1;
+      renderCurrentView();
+      closeMobileMenu();
+      window.scrollTo(0, 0);
+    }
+    
+    function toggleMobileMenu() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('hidden');
+    }
+    
+    function closeMobileMenu() {
+      document.getElementById('mobile-menu').classList.add('hidden');
+    }
+    
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgColor = type === 'success' ? 'bg-emerald-500' : type === 'error' ? 'bg-red-500' : 'bg-amber-500';
+      toast.className = `toast ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-2`;
+      const icon = type === 'success' ? '✓' : type === 'error' ? '✕' : 'ℹ';
+      toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+    
+    function showPointsPopup(points, x, y) {
+      const popup = document.createElement('div');
+      popup.className = 'fixed font-display font-bold text-2xl text-amber-500 float-away pointer-events-none';
+      popup.textContent = `+${points} XP`;
+      popup.style.left = x + 'px';
+      popup.style.top = y + 'px';
+      document.body.appendChild(popup);
+      setTimeout(() => popup.remove(), 1500);
+    }
+    
+    function checkAchievements(userRequests) {
+      const newAchievements = [];
+      
+      if (userRequests.length >= 1 && !achievements.firstBorrow) {
+        achievements.firstBorrow = true;
+        userPoints += 50;
+        newAchievements.push({ title: '🎖️ First Book!', desc: 'Borrowed your first book' });
+      }
+      if (userRequests.length >= 5 && !achievements.bookworm) {
+        achievements.bookworm = true;
+        userPoints += 100;
+        newAchievements.push({ title: '📚 Bookworm!', desc: 'Borrowed 5 books' });
+      }
+      if (userRequests.length >= 10 && !achievements.collector) {
+        achievements.collector = true;
+        userPoints += 150;
+        newAchievements.push({ title: '🏆 Collector!', desc: 'Borrowed 10 books' });
+      }
+      if (userRequests.length >= 25 && !achievements.superFan) {
+        achievements.superFan = true;
+        userPoints += 300;
+        newAchievements.push({ title: '⭐ Super Fan!', desc: 'Borrowed 25 books' });
+      }
+      
+      // Explorer - books from 3+ categories
+      const borrowedCategories = new Set(userRequests.map(r => {
+        const book = booksData.find(b => b.id === r.bookId);
+        return book?.category;
+      }).filter(Boolean));
+      
+      if (borrowedCategories.size >= 3 && !achievements.explorer) {
+        achievements.explorer = true;
+        userPoints += 75;
+        newAchievements.push({ title: '🌐 Explorer!', desc: 'Borrowed from 3+ categories' });
+      }
+      
+      return newAchievements;
+    }
+    
+    function updateLevel() {
+      userLevel = Math.floor(userPoints / 200) + 1;
+    }
+    
+    // ==================== MODAL FUNCTIONS ====================
+    function openModal(content) {
+      document.getElementById('modal-content').innerHTML = content;
+      document.getElementById('modal-container').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    
+    function closeModal() {
+      document.getElementById('modal-container').classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+    
+    // ==================== AUTH FUNCTIONS ====================
+    function getUsers() {
+      return allData.filter(d => d.type === 'user');
+    }
+    
+    function getBorrowRequests() {
+      return allData.filter(d => d.type === 'borrow_request');
+    }
+    
+    function showLoginModal() {
+      openModal(`
+        <div class="p-6">
+          <h2 class="font-display text-2xl font-bold mb-6 text-slate-800">Welcome Back</h2>
+          <form id="login-form" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+              <input type="email" id="login-email" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" placeholder="your@email.com">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+              <input type="password" id="login-password" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" placeholder="••••••••">
+            </div>
+            <button type="submit" class="w-full btn-primary text-white py-3 rounded-lg font-semibold transition-all">
+              Sign In
+            </button>
+          </form>
+          <p class="mt-4 text-center text-slate-600">
+            Don't have an account? <button onclick="showRegisterModal()" class="text-amber-600 hover:underline">Register</button>
+          </p>
+          <div class="mt-4 p-3 bg-slate-100 rounded-lg text-sm text-slate-600">
+            <p class="font-medium">Demo Accounts:</p>
+            <p>Admin: admin@library.com / admin123</p>
+            <p>User: user@test.com / user123</p>
+          </div>
+        </div>
+      `);
+      
+      document.getElementById('login-form').addEventListener('submit', handleLogin);
+    }
+    
+    function showRegisterModal() {
+      openModal(`
+        <div class="p-6">
+          <h2 class="font-display text-2xl font-bold mb-6 text-slate-800">Create Account</h2>
+          <form id="register-form" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+              <input type="text" id="register-name" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" placeholder="John Doe">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+              <input type="email" id="register-email" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" placeholder="your@email.com">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+              <input type="password" id="register-password" required minlength="6" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" placeholder="••••••••">
+            </div>
+            <button type="submit" class="w-full btn-primary text-white py-3 rounded-lg font-semibold transition-all">
+              Create Account
+            </button>
+          </form>
+          <p class="mt-4 text-center text-slate-600">
+            Already have an account? <button onclick="showLoginModal()" class="text-amber-600 hover:underline">Sign In</button>
+          </p>
+        </div>
+      `);
+      
+      document.getElementById('register-form').addEventListener('submit', handleRegister);
+    }
+    
+    async function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value;
+      const password = document.getElementById('login-password').value;
+      
+      // Check demo accounts first
+      if (email === 'admin@library.com' && password === 'admin123') {
+        currentUser = { id: 'admin', name: 'Admin User', email: 'admin@library.com', role: 'admin' };
+        closeModal();
+        showToast('Welcome back, Admin!');
+        renderCurrentView();
+        return;
+      }
+      
+      if (email === 'user@test.com' && password === 'user123') {
+        currentUser = { id: 'demo-user', name: 'Demo User', email: 'user@test.com', role: 'user' };
+        closeModal();
+        showToast('Welcome back!');
+        renderCurrentView();
+        return;
+      }
+      
+      // Check stored users
+      const users = getUsers();
+      const user = users.find(u => u.userEmail === email && u.userPassword === password);
+      
+      if (user) {
+        currentUser = { id: user.__backendId, name: user.userName, email: user.userEmail, role: user.userRole || 'user' };
+        closeModal();
+        showToast('Welcome back!');
+        renderCurrentView();
+      } else {
+        showToast('Invalid credentials', 'error');
+      }
+    }
+    
+    async function handleRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById('register-name').value;
+      const email = document.getElementById('register-email').value;
+      const password = document.getElementById('register-password').value;
+      
+      const users = getUsers();
+      if (users.find(u => u.userEmail === email)) {
+        showToast('Email already registered', 'error');
+        return;
+      }
+      
+      if (allData.length >= 999) {
+        showToast('Registration limit reached', 'error');
+        return;
+      }
+      
+      const btn = e.target.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Creating...';
+      
+      const result = await window.dataSdk.create({
+        type: 'user',
+        userName: name,
+        userEmail: email,
+        userPassword: password,
+        userRole: 'user',
+        userId: '',
+        bookId: '',
+        requestDate: '',
+        status: '',
+        returnDate: ''
+      });
+      
+      if (result.isOk) {
+        currentUser = { id: Date.now().toString(), name, email, role: 'user' };
+        closeModal();
+        showToast('Account created successfully!');
+        renderCurrentView();
+      } else {
+        showToast('Registration failed', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+      }
+    }
+    
+    function logout() {
+      currentUser = null;
+      navigateTo('home');
+      showToast('Logged out successfully');
+    }
+    
+    // ==================== BOOK FUNCTIONS ====================
+    function getBookAvailability(bookId) {
+      const requests = getBorrowRequests().filter(r => r.bookId === bookId && r.status === 'approved');
+      const book = booksData.find(b => b.id === bookId);
+      if (!book) return { available: 0, total: 0 };
+      return {
+        available: Math.max(0, book.availableCopies - requests.length),
+        total: book.totalCopies
+      };
+    }
+    
+    function filterBooks() {
+      let filtered = [...booksData];
+      
+      if (searchQuery) {
+        const query = searchQuery.toLowerCase();
+        filtered = filtered.filter(book => 
+          book.title.toLowerCase().includes(query) ||
+          book.author.toLowerCase().includes(query) ||
+          book.isbn.includes(query)
+        );
+      }
+      
+      if (selectedCategory !== 'all') {
+        filtered = filtered.filter(book => book.category === selectedCategory);
+      }
+      
+      if (availabilityFilter !== 'all') {
+        filtered = filtered.filter(book => {
+          const availability = getBookAvailability(book.id);
+          return availabilityFilter === 'available' ? availability.available > 0 : availability.available === 0;
+        });
+      }
+      
+      return filtered;
+    }
+    
+    async function requestBorrow(bookId) {
+      if (!currentUser) {
+        showLoginModal();
+        return;
+      }
+      
+      const existingRequest = getBorrowRequests().find(
+        r => r.bookId === bookId && r.userId === currentUser.id && (r.status === 'pending' || r.status === 'approved')
+      );
+      
+      if (existingRequest) {
+        showToast('You already have an active request for this book', 'warning');
+        return;
+      }
+      
+      const availability = getBookAvailability(bookId);
+      if (availability.available <= 0) {
+        showToast('This book is currently unavailable', 'error');
+        return;
+      }
+      
+      if (allData.length >= 999) {
+        showToast('System limit reached. Cannot create new requests.', 'error');
+        return;
+      }
+      
+      openModal(`
+        <div class="p-6 text-center">
+          <div class="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <span class="text-3xl">📚</span>
+          </div>
+          <h3 class="font-display text-xl font-bold mb-2">Confirm Borrow Request</h3>
+          <p class="text-slate-600 mb-6">Would you like to request to borrow this book?</p>
+          <div class="flex gap-3">
+            <button onclick="closeModal()" class="flex-1 px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-50">Cancel</button>
+            <button onclick="confirmBorrow('${bookId}')" id="confirm-borrow-btn" class="flex-1 btn-primary text-white px-4 py-2 rounded-lg">Confirm</button>
+          </div>
+        </div>
+      `);
+    }
+    
+    async function confirmBorrow(bookId) {
+      const btn = document.getElementById('confirm-borrow-btn');
+      btn.disabled = true;
+      btn.textContent = 'Processing...';
+      
+      const result = await window.dataSdk.create({
+        type: 'borrow_request',
+        userId: currentUser.id,
+        userName: currentUser.name,
+        userEmail: currentUser.email,
+        userPassword: '',
+        userRole: '',
+        bookId: bookId,
+        requestDate: new Date().toISOString(),
+        status: 'pending',
+        returnDate: '',
+        points: 25,
+        achievements: ''
+      });
+      
+      if (result.isOk) {
+        userPoints += 25;
+        updateLevel();
+        const userRequests = getBorrowRequests().filter(r => r.userId === currentUser.id);
+        const newAchievements = checkAchievements(userRequests);
+        
+        closeModal();
+        
+        // Show animated celebration
+        setTimeout(() => {
+          showPointsPopup(25, window.innerWidth / 2, window.innerHeight / 2);
+        }, 200);
+        
+        showToast('🎉 Borrow request submitted! +25 XP');
+        
+        if (newAchievements.length > 0) {
+          setTimeout(() => {
+            newAchievements.forEach((ach, i) => {
+              setTimeout(() => {
+                showAchievementPopup(ach.title, ach.desc);
+              }, i * 500);
+            });
+          }, 800);
+        }
+        
+        renderCurrentView();
+      } else {
+        showToast('Failed to submit request', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Confirm';
+      }
+    }
+    
+    function showAchievementPopup(title, desc) {
+      openModal(`
+        <div class="p-8 text-center pop-in">
+          <div class="w-24 h-24 bg-gradient-to-br from-amber-300 to-amber-500 rounded-full flex items-center justify-center mx-auto mb-4 glow-pulse">
+            <span class="text-6xl">${title.split(' ')[0]}</span>
+          </div>
+          <h3 class="font-display text-3xl font-bold text-slate-800 mb-2 shimmer-text">${title}</h3>
+          <p class="text-slate-600 mb-6">${desc}</p>
+          <button onclick="closeModal()" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">Awesome!</button>
+        </div>
+      `);
+    }
+    
+    // ==================== ADMIN FUNCTIONS ====================
+    async function updateRequestStatus(request, newStatus) {
+      const btn = event.target;
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+      
+      const updatedRequest = { 
+        ...request, 
+        status: newStatus,
+        returnDate: newStatus === 'returned' ? new Date().toISOString() : request.returnDate
+      };
+      
+      const result = await window.dataSdk.update(updatedRequest);
+      
+      if (result.isOk) {
+        showToast(`Request ${newStatus}`);
+        renderCurrentView();
+      } else {
+        showToast('Update failed', 'error');
+        btn.disabled = false;
+      }
+    }
+    
+    async function deleteRequest(request) {
+      openModal(`
+        <div class="p-6 text-center">
+          <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <span class="text-3xl">🗑️</span>
+          </div>
+          <h3 class="font-display text-xl font-bold mb-2">Delete Request</h3>
+          <p class="text-slate-600 mb-6">Are you sure you want to delete this request?</p>
+          <div class="flex gap-3">
+            <button onclick="closeModal()" class="flex-1 px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-50">Cancel</button>
+            <button onclick="confirmDelete('${request.__backendId}')" id="confirm-delete-btn" class="flex-1 bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg">Delete</button>
+          </div>
+        </div>
+      `);
+    }
+    
+    async function confirmDelete(requestId) {
+      const btn = document.getElementById('confirm-delete-btn');
+      btn.disabled = true;
+      btn.textContent = 'Deleting...';
+      
+      const request = allData.find(d => d.__backendId === requestId);
+      if (!request) {
+        showToast('Request not found', 'error');
+        closeModal();
+        return;
+      }
+      
+      const result = await window.dataSdk.delete(request);
+      
+      if (result.isOk) {
+        closeModal();
+        showToast('Request deleted');
+        renderCurrentView();
+      } else {
+        showToast('Delete failed', 'error');
+        btn.disabled = false;
+        btn.textContent = 'Delete';
+      }
+    }
+    
+    // ==================== RENDER FUNCTIONS ====================
+    function renderCurrentView() {
+      renderAuthSection();
+      
+      switch (currentView) {
+        case 'home':
+          renderHome();
+          break;
+        case 'books':
+          renderBooks();
+          break;
+        case 'book-detail':
+          renderBookDetail(window.viewData);
+          break;
+        case 'dashboard':
+          renderDashboard();
+          break;
+        case 'admin':
+          renderAdmin();
+          break;
+        case 'about':
+          renderAbout();
+          break;
+        case 'contact':
+          renderContact();
+          break;
+        case 'faq':
+          renderFAQ();
+          break;
+        case 'categories':
+          renderCategoriesPage();
+          break;
+        default:
+          renderHome();
+      }
+    }
+    
+    function renderAuthSection() {
+      const navAuth = document.getElementById('nav-auth-section');
+      const mobileAuth = document.getElementById('mobile-auth-section');
+      
+      if (currentUser) {
+        const isAdmin = currentUser.role === 'admin';
+        updateLevel();
+        const authHtml = `
+          <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2 bg-white/10 px-3 py-1 rounded-lg">
+              <span class="text-lg">⭐</span>
+              <div class="text-sm">
+                <div class="font-semibold">Level ${userLevel}</div>
+                <div class="text-xs opacity-75">${userPoints} XP</div>
+              </div>
+            </div>
+            <button onclick="navigateTo('dashboard')" class="hover:text-amber-400 transition-colors">My Dashboard</button>
+            ${isAdmin ? '<button onclick="navigateTo(\'admin\')" class="hover:text-amber-400 transition-colors">Admin Panel</button>' : ''}
+            <button onclick="logout()" class="bg-white/10 hover:bg-white/20 px-4 py-2 rounded-lg transition-colors">Logout</button>
+          </div>
+        `;
+        navAuth.innerHTML = authHtml;
+        mobileAuth.innerHTML = `
+          <div class="py-2 px-3 text-sm">
+            <p class="font-semibold">⭐ Level ${userLevel} • ${userPoints} XP</p>
+          </div>
+          <button onclick="navigateTo('dashboard')" class="block w-full text-left py-2 hover:text-amber-400">My Dashboard</button>
+          ${isAdmin ? '<button onclick="navigateTo(\'admin\')" class="block w-full text-left py-2 hover:text-amber-400">Admin Panel</button>' : ''}
+          <button onclick="logout()" class="block w-full text-left py-2 hover:text-amber-400">Logout</button>
+        `;
+      } else {
+        navAuth.innerHTML = `
+          <button onclick="showLoginModal()" class="bg-amber-500 hover:bg-amber-600 px-4 py-2 rounded-lg transition-colors font-semibold">Sign In</button>
+        `;
+        mobileAuth.innerHTML = `
+          <button onclick="showLoginModal()" class="block w-full text-left py-2 hover:text-amber-400">Sign In</button>
+        `;
+      }
+    }
+    
+    function renderHome() {
+      const welcomeMessage = config.welcome_message || defaultConfig.welcome_message;
+      const featuredBooks = booksData.slice(0, 4);
+      
+      document.getElementById('main-content').innerHTML = `
+        <!-- Hero Section -->
+        <section class="gradient-bg text-white py-20">
+          <div class="max-w-7xl mx-auto px-4 text-center">
+            <h1 class="font-display text-4xl md:text-6xl font-bold mb-6 animate-fade-in">${welcomeMessage}</h1>
+            <p class="text-xl text-slate-300 mb-8 max-w-2xl mx-auto animate-fade-in" style="animation-delay: 0.1s">Explore thousands of books across every genre. Borrow, read, and expand your horizons.</p>
+            
+            <!-- Search Bar -->
+            <div class="max-w-2xl mx-auto animate-fade-in" style="animation-delay: 0.2s">
+              <div class="flex bg-white rounded-xl shadow-xl overflow-hidden">
+                <input type="text" id="home-search" placeholder="Search by title, author, or ISBN..." class="flex-1 px-6 py-4 text-slate-800 focus:outline-none" onkeypress="if(event.key==='Enter'){searchQuery=this.value;navigateTo('books')}">
+                <button onclick="searchQuery=document.getElementById('home-search').value;navigateTo('books')" class="btn-primary px-8 py-4 text-white font-semibold">
+                  Search
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        
+        <!-- Categories -->
+        <section class="py-16 bg-white">
+          <div class="max-w-7xl mx-auto px-4">
+            <h2 class="font-display text-3xl font-bold text-center mb-12 text-slate-800">Browse by Category</h2>
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+              ${categories.map((cat, i) => `
+                <button onclick="selectedCategory='${cat}';navigateTo('books')" class="group p-6 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all duration-300 animate-fade-in" style="animation-delay: ${0.1 * i}s">
+                  <div class="text-4xl mb-3">${getCategoryIcon(cat)}</div>
+                  <h3 class="font-semibold text-slate-800">${cat}</h3>
+                  <p class="text-sm text-slate-500">${booksData.filter(b => b.category === cat).length} books</p>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </section>
+        
+        <!-- Featured Books -->
+        <section class="py-16 bg-slate-50">
+          <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center mb-12">
+              <h2 class="font-display text-3xl font-bold text-slate-800">Featured Books</h2>
+              <button onclick="navigateTo('books')" class="text-amber-600 hover:text-amber-700 font-semibold flex items-center gap-2">
+                View All <span>→</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              ${featuredBooks.map((book, i) => renderBookCard(book, i)).join('')}
+            </div>
+          </div>
+        </section>
+        
+        <!-- Stats Section -->
+        <section class="py-16 gradient-bg text-white">
+          <div class="max-w-7xl mx-auto px-4">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+              <div class="animate-fade-in">
+                <div class="text-4xl md:text-5xl font-bold text-amber-400 mb-2">${booksData.length}</div>
+                <div class="text-slate-300">Books Available</div>
+              </div>
+              <div class="animate-fade-in" style="animation-delay: 0.1s">
+                <div class="text-4xl md:text-5xl font-bold text-amber-400 mb-2">${categories.length}</div>
+                <div class="text-slate-300">Categories</div>
+              </div>
+              <div class="animate-fade-in" style="animation-delay: 0.2s">
+                <div class="text-4xl md:text-5xl font-bold text-amber-400 mb-2">${getUsers().length + 10}</div>
+                <div class="text-slate-300">Members</div>
+              </div>
+              <div class="animate-fade-in" style="animation-delay: 0.3s">
+                <div class="text-4xl md:text-5xl font-bold text-amber-400 mb-2">${getBorrowRequests().length}</div>
+                <div class="text-slate-300">Books Borrowed</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+    }
+    
+    function getCategoryIcon(category) {
+      const icons = { 'Fiction': '📚', 'Non-fiction': '📖', 'Science': '🔬', 'History': '🏛️', 'Technology': '💻' };
+      return icons[category] || '📕';
+    }
+    
+    function renderBookCard(book, index = 0) {
+      const availability = getBookAvailability(book.id);
+      const isAvailable = availability.available > 0;
+      
+      return `
+        <div class="book-card glass-card rounded-xl overflow-hidden shadow-lg transition-all duration-300 cursor-pointer animate-fade-in" style="animation-delay: ${0.1 * index}s" onclick="navigateTo('book-detail', '${book.id}')">
+          <div class="h-48 bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center">
+            <span class="text-7xl">${book.cover}</span>
+          </div>
+          <div class="p-5">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="text-xs px-2 py-1 bg-slate-100 rounded-full text-slate-600">${book.category}</span>
+              <span class="text-xs px-2 py-1 ${isAvailable ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'} rounded-full">
+                ${isAvailable ? 'Available' : 'Borrowed'}
+              </span>
+            </div>
+            <h3 class="font-display font-bold text-lg text-slate-800 mb-1 line-clamp-1">${book.title}</h3>
+            <p class="text-slate-600 text-sm mb-3">${book.author}</p>
+            <p class="text-slate-500 text-sm line-clamp-2">${book.description}</p>
+          </div>
+        </div>
+      `;
+    }
+    
+    function renderBooks() {
+      const filteredBooks = filterBooks();
+      const totalPages = Math.ceil(filteredBooks.length / booksPerPage);
+      const paginatedBooks = filteredBooks.slice((currentPage - 1) * booksPerPage, currentPage * booksPerPage);
+      
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-7xl mx-auto px-4 py-8">
+          <!-- Filters -->
+          <div class="glass-card rounded-xl p-6 mb-8 shadow-lg">
+            <div class="flex flex-wrap gap-4 items-center">
+              <div class="flex-1 min-w-64">
+                <input type="text" id="search-input" value="${searchQuery}" placeholder="Search books..." class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" oninput="searchQuery=this.value;currentPage=1;renderBooks()">
+              </div>
+              <select id="category-filter" class="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500" onchange="selectedCategory=this.value;currentPage=1;renderBooks()">
+                <option value="all" ${selectedCategory === 'all' ? 'selected' : ''}>All Categories</option>
+                ${categories.map(cat => `<option value="${cat}" ${selectedCategory === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+              </select>
+              <select id="availability-filter" class="px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500" onchange="availabilityFilter=this.value;currentPage=1;renderBooks()">
+                <option value="all" ${availabilityFilter === 'all' ? 'selected' : ''}>All Status</option>
+                <option value="available" ${availabilityFilter === 'available' ? 'selected' : ''}>Available</option>
+                <option value="borrowed" ${availabilityFilter === 'borrowed' ? 'selected' : ''}>Borrowed</option>
+              </select>
+              <div class="flex gap-2">
+                <button onclick="viewMode='grid';renderBooks()" class="p-2 ${viewMode === 'grid' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600'} rounded-lg transition-colors">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                </button>
+                <button onclick="viewMode='list';renderBooks()" class="p-2 ${viewMode === 'list' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600'} rounded-lg transition-colors">
+                  <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Results Count -->
+          <p class="text-slate-600 mb-6">${filteredBooks.length} books found</p>
+          
+          <!-- Books Grid/List -->
+          ${viewMode === 'grid' ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+              ${paginatedBooks.map((book, i) => renderBookCard(book, i)).join('')}
+            </div>
+          ` : `
+            <div class="space-y-4 mb-8">
+              ${paginatedBooks.map((book, i) => renderBookListItem(book, i)).join('')}
+            </div>
+          `}
+          
+          ${filteredBooks.length === 0 ? `
+            <div class="text-center py-12">
+              <span class="text-6xl mb-4 block">📚</span>
+              <p class="text-xl text-slate-600">No books found matching your criteria</p>
+            </div>
+          ` : ''}
+          
+          <!-- Pagination -->
+          ${totalPages > 1 ? `
+            <div class="flex justify-center items-center gap-2">
+              <button onclick="currentPage=Math.max(1,currentPage-1);renderBooks()" ${currentPage === 1 ? 'disabled' : ''} class="px-4 py-2 rounded-lg ${currentPage === 1 ? 'bg-slate-100 text-slate-400' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'} transition-colors">Previous</button>
+              ${Array.from({length: totalPages}, (_, i) => i + 1).map(page => `
+                <button onclick="currentPage=${page};renderBooks()" class="w-10 h-10 rounded-lg ${page === currentPage ? 'btn-primary text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} transition-colors">${page}</button>
+              `).join('')}
+              <button onclick="currentPage=Math.min(${totalPages},currentPage+1);renderBooks()" ${currentPage === totalPages ? 'disabled' : ''} class="px-4 py-2 rounded-lg ${currentPage === totalPages ? 'bg-slate-100 text-slate-400' : 'bg-slate-200 hover:bg-slate-300 text-slate-700'} transition-colors">Next</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+    
+    function renderBookListItem(book, index) {
+      const availability = getBookAvailability(book.id);
+      const isAvailable = availability.available > 0;
+      
+      return `
+        <div class="glass-card rounded-xl p-4 shadow-lg flex gap-4 cursor-pointer hover:shadow-xl transition-all animate-fade-in" style="animation-delay: ${0.05 * index}s" onclick="navigateTo('book-detail', '${book.id}')">
+          <div class="w-20 h-28 bg-gradient-to-br from-slate-100 to-slate-200 rounded-lg flex items-center justify-center flex-shrink-0">
+            <span class="text-4xl">${book.cover}</span>
+          </div>
+          <div class="flex-1">
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-xs px-2 py-1 bg-slate-100 rounded-full text-slate-600">${book.category}</span>
+              <span class="text-xs px-2 py-1 ${isAvailable ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'} rounded-full">
+                ${isAvailable ? `${availability.available} available` : 'Borrowed'}
+              </span>
+            </div>
+            <h3 class="font-display font-bold text-lg text-slate-800">${book.title}</h3>
+            <p class="text-slate-600 text-sm">${book.author}</p>
+            <p class="text-slate-500 text-sm mt-1 line-clamp-2">${book.description}</p>
+          </div>
+        </div>
+      `;
+    }
+    
+    function renderBookDetail(bookId) {
+      const book = booksData.find(b => b.id === bookId);
+      if (!book) {
+        navigateTo('books');
+        return;
+      }
+      
+      const availability = getBookAvailability(book.id);
+      const isAvailable = availability.available > 0;
+      const userRequest = currentUser ? getBorrowRequests().find(r => r.bookId === bookId && r.userId === currentUser.id && (r.status === 'pending' || r.status === 'approved')) : null;
+      
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-5xl mx-auto px-4 py-8">
+          <button onclick="navigateTo('books')" class="flex items-center gap-2 text-slate-600 hover:text-slate-800 mb-6 transition-colors">
+            <span>←</span> Back to Books
+          </button>
+          
+          <div class="glass-card rounded-2xl overflow-hidden shadow-xl">
+            <div class="md:flex">
+              <div class="md:w-1/3 bg-gradient-to-br from-slate-100 to-slate-200 p-12 flex items-center justify-center">
+                <span class="text-9xl">${book.cover}</span>
+              </div>
+              <div class="md:w-2/3 p-8">
+                <div class="flex flex-wrap items-center gap-3 mb-4">
+                  <span class="px-3 py-1 bg-slate-100 rounded-full text-slate-600">${book.category}</span>
+                  <span class="px-3 py-1 ${isAvailable ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'} rounded-full">
+                    ${isAvailable ? `${availability.available} of ${availability.total} available` : 'All copies borrowed'}
+                  </span>
+                </div>
+                
+                <h1 class="font-display text-3xl md:text-4xl font-bold text-slate-800 mb-2">${book.title}</h1>
+                <p class="text-xl text-slate-600 mb-6">by ${book.author}</p>
+                
+                <p class="text-slate-600 mb-6 leading-relaxed">${book.description}</p>
+                
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                  <div>
+                    <p class="text-sm text-slate-500">ISBN</p>
+                    <p class="font-semibold text-slate-800">${book.isbn}</p>
+                  </div>
+                  <div>
+                    <p class="text-sm text-slate-500">Category</p>
+                    <p class="font-semibold text-slate-800">${book.category}</p>
+                  </div>
+                  <div>
+                    <p class="text-sm text-slate-500">Total Copies</p>
+                    <p class="font-semibold text-slate-800">${book.totalCopies}</p>
+                  </div>
+                  <div>
+                    <p class="text-sm text-slate-500">Available</p>
+                    <p class="font-semibold ${isAvailable ? 'text-emerald-600' : 'text-red-600'}">${availability.available}</p>
+                  </div>
+                </div>
+                
+                ${userRequest ? `
+                  <div class="p-4 rounded-lg ${userRequest.status === 'pending' ? 'status-pending' : 'status-approved'}">
+                    <p class="font-semibold">You have a ${userRequest.status} request for this book</p>
+                    ${userRequest.status === 'approved' ? '<p class="text-sm mt-1">Please visit the library to pick up your book</p>' : ''}
+                  </div>
+                ` : `
+                  <button onclick="requestBorrow('${book.id}')" ${!isAvailable ? 'disabled' : ''} class="${isAvailable ? 'btn-primary hover:shadow-lg' : 'bg-slate-300 cursor-not-allowed'} text-white px-8 py-3 rounded-lg font-semibold transition-all">
+                    ${isAvailable ? 'Request to Borrow' : 'Currently Unavailable'}
+                  </button>
+                `}
+              </div>
+            </div>
+          </div>
+          
+          <!-- Related Books -->
+          <div class="mt-12">
+            <h2 class="font-display text-2xl font-bold text-slate-800 mb-6">Similar Books</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              ${booksData.filter(b => b.category === book.category && b.id !== book.id).slice(0, 4).map((b, i) => renderBookCard(b, i)).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    
+    function renderDashboard() {
+      if (!currentUser) {
+        showLoginModal();
+        navigateTo('home');
+        return;
+      }
+      
+      const userRequests = getBorrowRequests().filter(r => r.userId === currentUser.id);
+      const pendingRequests = userRequests.filter(r => r.status === 'pending');
+      const approvedRequests = userRequests.filter(r => r.status === 'approved');
+      const historyRequests = userRequests.filter(r => r.status === 'returned' || r.status === 'rejected');
+      
+      updateLevel();
+      
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-5xl mx-auto px-4 py-8">
+          <div class="glass-card rounded-2xl p-8 mb-8 shadow-xl">
+            <div class="flex items-center gap-4 mb-6">
+              <div class="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center">
+                <span class="text-3xl">👤</span>
+              </div>
+              <div class="flex-1">
+                <h1 class="font-display text-2xl font-bold text-slate-800">${currentUser.name}</h1>
+                <p class="text-slate-600">${currentUser.email}</p>
+              </div>
+              <div class="level-badge rounded-full px-6 py-4 text-center text-white">
+                <div class="font-display text-3xl font-bold">⭐ ${userLevel}</div>
+                <div class="text-sm">${userPoints} XP</div>
+              </div>
+            </div>
+            
+            <!-- Progress Bar -->
+            <div class="mb-6">
+              <div class="flex justify-between text-sm mb-2">
+                <span class="text-slate-600">Progress to Level ${userLevel + 1}</span>
+                <span class="text-amber-600 font-semibold">${userPoints % 200} / 200 XP</span>
+              </div>
+              <div class="w-full bg-slate-200 rounded-full h-3 overflow-hidden">
+                <div class="bg-gradient-to-r from-amber-400 to-amber-600 h-full transition-all" style="width: ${((userPoints % 200) / 200) * 100}%"></div>
+              </div>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-4">
+              <div class="bg-amber-50 rounded-xl p-4 text-center pop-in">
+                <p class="text-3xl font-bold text-amber-600">${pendingRequests.length}</p>
+                <p class="text-slate-600">Pending</p>
+              </div>
+              <div class="bg-emerald-50 rounded-xl p-4 text-center pop-in" style="animation-delay: 0.1s">
+                <p class="text-3xl font-bold text-emerald-600">${approvedRequests.length}</p>
+                <p class="text-slate-600">Borrowed</p>
+              </div>
+              <div class="bg-slate-100 rounded-xl p-4 text-center pop-in" style="animation-delay: 0.2s">
+                <p class="text-3xl font-bold text-slate-600">${historyRequests.length}</p>
+                <p class="text-slate-600">History</p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Achievements -->
+          <div class="glass-card rounded-2xl p-6 shadow-xl mb-8">
+            <h2 class="font-display text-xl font-bold text-slate-800 mb-4">🏆 Achievements</h2>
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+              ${[
+                { unlocked: achievements.firstBorrow, icon: '🎖️', name: 'First Book' },
+                { unlocked: achievements.bookworm, icon: '📚', name: 'Bookworm' },
+                { unlocked: achievements.collector, icon: '🏆', name: 'Collector' },
+                { unlocked: achievements.explorer, icon: '🌐', name: 'Explorer' },
+                { unlocked: achievements.speedReader, icon: '⚡', name: 'Speed Reader' },
+                { unlocked: achievements.superFan, icon: '⭐', name: 'Super Fan' }
+              ].map(ach => `
+                <div class="p-3 bg-slate-50 rounded-lg text-center transition-all ${ach.unlocked ? 'glow-pulse' : 'opacity-40'}">
+                  <div class="text-2xl mb-1">${ach.icon}</div>
+                  <p class="text-xs font-semibold text-slate-800">${ach.name}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          
+          <!-- Currently Borrowed -->
+          ${approvedRequests.length > 0 ? `
+            <div class="mb-8">
+              <h2 class="font-display text-xl font-bold text-slate-800 mb-4">Currently Borrowed</h2>
+              <div class="space-y-4">
+                ${approvedRequests.map(req => {
+                  const book = booksData.find(b => b.id === req.bookId);
+                  return book ? `
+                    <div class="glass-card rounded-xl p-4 shadow-lg flex items-center gap-4 hover:shadow-xl transition-all pop-in">
+                      <div class="w-16 h-20 bg-gradient-to-br from-slate-100 to-slate-200 rounded-lg flex items-center justify-center">
+                        <span class="text-3xl">${book.cover}</span>
+                      </div>
+                      <div class="flex-1">
+                        <h3 class="font-semibold text-slate-800">${book.title}</h3>
+                        <p class="text-slate-600 text-sm">${book.author}</p>
+                        <p class="text-xs text-slate-500 mt-1">Borrowed on ${new Date(req.requestDate).toLocaleDateString()}</p>
+                      </div>
+                      <span class="status-approved px-3 py-1 rounded-full text-sm">Active</span>
+                    </div>
+                  ` : '';
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+          
+          <!-- Pending Requests -->
+          ${pendingRequests.length > 0 ? `
+            <div class="mb-8">
+              <h2 class="font-display text-xl font-bold text-slate-800 mb-4">Pending Requests</h2>
+              <div class="space-y-4">
+                ${pendingRequests.map(req => {
+                  const book = booksData.find(b => b.id === req.bookId);
+                  return book ? `
+                    <div class="glass-card rounded-xl p-4 shadow-lg flex items-center gap-4 hover:shadow-xl transition-all pop-in">
+                      <div class="w-16 h-20 bg-gradient-to-br from-slate-100 to-slate-200 rounded-lg flex items-center justify-center">
+                        <span class="text-3xl">${book.cover}</span>
+                      </div>
+                      <div class="flex-1">
+                        <h3 class="font-semibold text-slate-800">${book.title}</h3>
+                        <p class="text-slate-600 text-sm">${book.author}</p>
+                        <p class="text-xs text-slate-500 mt-1">Requested on ${new Date(req.requestDate).toLocaleDateString()}</p>
+                      </div>
+                      <span class="status-pending px-3 py-1 rounded-full text-sm spin">⏳</span>
+                    </div>
+                  ` : '';
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+          
+          <!-- History -->
+          ${historyRequests.length > 0 ? `
+            <div>
+              <h2 class="font-display text-xl font-bold text-slate-800 mb-4">Borrow History</h2>
+              <div class="space-y-4">
+                ${historyRequests.map(req => {
+                  const book = booksData.find(b => b.id === req.bookId);
+                  return book ? `
+                    <div class="glass-card rounded-xl p-4 shadow-lg flex items-center gap-4 opacity-75 pop-in">
+                      <div class="w-16 h-20 bg-gradient-to-br from-slate-100 to-slate-200 rounded-lg flex items-center justify-center">
+                        <span class="text-3xl">${book.cover}</span>
+                      </div>
+                      <div class="flex-1">
+                        <h3 class="font-semibold text-slate-800">${book.title}</h3>
+                        <p class="text-slate-600 text-sm">${book.author}</p>
+                      </div>
+                      <span class="${req.status === 'returned' ? 'status-returned' : 'status-rejected'} px-3 py-1 rounded-full text-sm">${req.status}</span>
+                    </div>
+                  ` : '';
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+          
+          ${userRequests.length === 0 ? `
+            <div class="text-center py-12 glass-card rounded-xl pop-in">
+              <span class="text-6xl mb-4 block">📚</span>
+              <p class="text-xl text-slate-600 mb-4">You haven't borrowed any books yet</p>
+              <p class="text-slate-600 mb-4">Start borrowing to earn XP and unlock achievements!</p>
+              <button onclick="navigateTo('books')" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">Browse Books</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+    
+    function renderAdmin() {
+      if (!currentUser || currentUser.role !== 'admin') {
+        showToast('Access denied', 'error');
+        navigateTo('home');
+        return;
+      }
+      
+      const allRequests = getBorrowRequests();
+      const users = getUsers();
+      
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-6xl mx-auto px-4 py-8">
+          <h1 class="font-display text-3xl font-bold text-slate-800 mb-8">Admin Dashboard</h1>
+          
+          <!-- Stats -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="glass-card rounded-xl p-6 shadow-lg text-center">
+              <p class="text-3xl font-bold text-amber-600">${booksData.length}</p>
+              <p class="text-slate-600">Total Books</p>
+            </div>
+            <div class="glass-card rounded-xl p-6 shadow-lg text-center">
+              <p class="text-3xl font-bold text-blue-600">${users.length}</p>
+              <p class="text-slate-600">Registered Users</p>
+            </div>
+            <div class="glass-card rounded-xl p-6 shadow-lg text-center">
+              <p class="text-3xl font-bold text-orange-600">${allRequests.filter(r => r.status === 'pending').length}</p>
+              <p class="text-slate-600">Pending Requests</p>
+            </div>
+            <div class="glass-card rounded-xl p-6 shadow-lg text-center">
+              <p class="text-3xl font-bold text-emerald-600">${allRequests.filter(r => r.status === 'approved').length}</p>
+              <p class="text-slate-600">Active Borrows</p>
+            </div>
+          </div>
+          
+          <!-- Borrow Requests -->
+          <div class="glass-card rounded-xl p-6 shadow-lg mb-8">
+            <h2 class="font-display text-xl font-bold text-slate-800 mb-6">Manage Borrow Requests</h2>
+            ${allRequests.length === 0 ? `
+              <p class="text-center text-slate-500 py-8">No borrow requests yet</p>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full">
+                  <thead>
+                    <tr class="text-left border-b border-slate-200">
+                      <th class="pb-3 text-slate-600">User</th>
+                      <th class="pb-3 text-slate-600">Book</th>
+                      <th class="pb-3 text-slate-600">Date</th>
+                      <th class="pb-3 text-slate-600">Status</th>
+                      <th class="pb-3 text-slate-600">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${allRequests.map(req => {
+                      const book = booksData.find(b => b.id === req.bookId);
+                      return `
+                        <tr class="border-b border-slate-100">
+                          <td class="py-4">
+                            <p class="font-semibold text-slate-800">${req.userName || 'Unknown'}</p>
+                            <p class="text-sm text-slate-500">${req.userEmail || ''}</p>
+                          </td>
+                          <td class="py-4">
+                            <div class="flex items-center gap-2">
+                              <span class="text-2xl">${book?.cover || '📕'}</span>
+                              <span class="text-slate-800">${book?.title || 'Unknown Book'}</span>
+                            </div>
+                          </td>
+                          <td class="py-4 text-slate-600">${new Date(req.requestDate).toLocaleDateString()}</td>
+                          <td class="py-4">
+                            <span class="status-${req.status} px-3 py-1 rounded-full text-sm">${req.status}</span>
+                          </td>
+                          <td class="py-4">
+                            <div class="flex gap-2">
+                              ${req.status === 'pending' ? `
+                                <button onclick="updateRequestStatus(allData.find(d => d.__backendId === '${req.__backendId}'), 'approved')" class="px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-sm transition-colors">Approve</button>
+                                <button onclick="updateRequestStatus(allData.find(d => d.__backendId === '${req.__backendId}'), 'rejected')" class="px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm transition-colors">Reject</button>
+                              ` : req.status === 'approved' ? `
+                                <button onclick="updateRequestStatus(allData.find(d => d.__backendId === '${req.__backendId}'), 'returned')" class="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm transition-colors">Mark Returned</button>
+                              ` : ''}
+                              <button onclick="deleteRequest(allData.find(d => d.__backendId === '${req.__backendId}'))" class="px-3 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-sm transition-colors">Delete</button>
+                            </div>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+          
+          <!-- Users List -->
+          <div class="glass-card rounded-xl p-6 shadow-lg">
+            <h2 class="font-display text-xl font-bold text-slate-800 mb-6">Registered Users</h2>
+            ${users.length === 0 ? `
+              <p class="text-center text-slate-500 py-8">No registered users yet</p>
+            ` : `
+              <div class="grid gap-4">
+                ${users.map(user => `
+                  <div class="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                    <div class="flex items-center gap-3">
+                      <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center">
+                        <span>👤</span>
+                      </div>
+                      <div>
+                        <p class="font-semibold text-slate-800">${user.userName}</p>
+                        <p class="text-sm text-slate-500">${user.userEmail}</p>
+                      </div>
+                    </div>
+                    <span class="px-3 py-1 bg-slate-200 rounded-full text-sm text-slate-600">${user.userRole || 'user'}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+    
+    function renderAbout() {
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-5xl mx-auto px-4 py-12">
+          <button onclick="navigateTo('home')" class="flex items-center gap-2 text-slate-600 hover:text-slate-800 mb-6 transition-colors">
+            <span>←</span> Back to Home
+          </button>
+          
+          <div class="glass-card rounded-2xl p-8 shadow-xl mb-8">
+            <div class="text-center mb-8">
+              <span class="text-7xl">📚</span>
+              <h1 class="font-display text-4xl font-bold text-slate-800 mt-4 mb-4">About Alexandria Library</h1>
+              <p class="text-xl text-slate-600">Your gateway to knowledge and imagination</p>
+            </div>
+            
+            <div class="space-y-6 text-slate-600">
+              <p class="text-lg">
+                Alexandria Library is a modern digital library portal dedicated to making literature and knowledge accessible to everyone. Founded in 2024, we believe that reading should be free, convenient, and enjoyable for all.
+              </p>
+              
+              <div class="bg-amber-50 rounded-xl p-6 border-l-4 border-amber-500">
+                <h3 class="font-semibold text-slate-800 text-lg mb-2">Our Mission</h3>
+                <p>
+                  To democratize access to books and knowledge by providing a comprehensive digital library platform where readers can discover, borrow, and explore works across all genres and disciplines.
+                </p>
+              </div>
+              
+              <div class="grid md:grid-cols-3 gap-6 my-8">
+                <div class="text-center">
+                  <div class="text-5xl mb-3">🌍</div>
+                  <h4 class="font-semibold text-slate-800 mb-2">Global Reach</h4>
+                  <p class="text-sm">Serving readers worldwide with diverse collections</p>
+                </div>
+                <div class="text-center">
+                  <div class="text-5xl mb-3">⚡</div>
+                  <h4 class="font-semibold text-slate-800 mb-2">Fast Access</h4>
+                  <p class="text-sm">Instant book requests and quick approvals</p>
+                </div>
+                <div class="text-center">
+                  <div class="text-5xl mb-3">❤️</div>
+                  <h4 class="font-semibold text-slate-800 mb-2">Community</h4>
+                  <p class="text-sm">Built by readers, for readers</p>
+                </div>
+              </div>
+              
+              <h3 class="font-semibold text-slate-800 text-lg">Why Choose Us?</h3>
+              <ul class="space-y-2">
+                <li class="flex items-center gap-3"><span class="text-green-600">✓</span> Extensive collection of ${booksData.length}+ books</li>
+                <li class="flex items-center gap-3"><span class="text-green-600">✓</span> Easy and intuitive interface</li>
+                <li class="flex items-center gap-3"><span class="text-green-600">✓</span> Free membership and borrowing</li>
+                <li class="flex items-center gap-3"><span class="text-green-600">✓</span> Personalized dashboard</li>
+                <li class="flex items-center gap-3"><span class="text-green-600">✓</span> Multiple genres and categories</li>
+                <li class="flex items-center gap-3"><span class="text-green-600">✓</span> 24/7 access to your library</li>
+              </ul>
+            </div>
+          </div>
+          
+          <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="font-display text-2xl font-bold text-slate-800 mb-6">Our Team</h2>
+            <p class="text-slate-600 mb-6">
+              Our dedicated team of librarians, developers, and book enthusiasts work tirelessly to bring you the best digital library experience.
+            </p>
+            <div class="grid md:grid-cols-4 gap-6">
+              ${['Chief Librarian', 'Tech Lead', 'Book Curator', 'Community Manager'].map((role, i) => `
+                <div class="text-center p-4 bg-slate-50 rounded-xl">
+                  <div class="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <span class="text-2xl">👤</span>
+                  </div>
+                  <p class="font-semibold text-slate-800">${role}</p>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    
+    function renderContact() {
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-4xl mx-auto px-4 py-12">
+          <button onclick="navigateTo('home')" class="flex items-center gap-2 text-slate-600 hover:text-slate-800 mb-6 transition-colors">
+            <span>←</span> Back to Home
+          </button>
+          
+          <div class="glass-card rounded-2xl p-8 shadow-xl mb-8">
+            <div class="text-center mb-8">
+              <span class="text-7xl">✉️</span>
+              <h1 class="font-display text-4xl font-bold text-slate-800 mt-4 mb-4">Contact Us</h1>
+              <p class="text-xl text-slate-600">We'd love to hear from you</p>
+            </div>
+            
+            <div class="grid md:grid-cols-2 gap-8 mb-8">
+              <div class="space-y-6">
+                <div>
+                  <h3 class="font-semibold text-slate-800 flex items-center gap-2 mb-2">
+                    <span class="text-2xl">📍</span> Address
+                  </h3>
+                  <p class="text-slate-600">123 Library Lane<br>Knowledge City, KC 12345<br>United States</p>
+                </div>
+                
+                <div>
+                  <h3 class="font-semibold text-slate-800 flex items-center gap-2 mb-2">
+                    <span class="text-2xl">📞</span> Phone
+                  </h3>
+                  <p class="text-slate-600">+1 (555) 123-4567</p>
+                </div>
+                
+                <div>
+                  <h3 class="font-semibold text-slate-800 flex items-center gap-2 mb-2">
+                    <span class="text-2xl">📧</span> Email
+                  </h3>
+                  <p class="text-slate-600">support@alexandrialibrary.com</p>
+                </div>
+                
+                <div>
+                  <h3 class="font-semibold text-slate-800 flex items-center gap-2 mb-2">
+                    <span class="text-2xl">🕐</span> Hours
+                  </h3>
+                  <p class="text-slate-600">Mon - Fri: 9:00 AM - 6:00 PM<br>Sat - Sun: 10:00 AM - 4:00 PM</p>
+                </div>
+              </div>
+              
+              <form id="contact-form" class="space-y-4">
+                <div>
+                  <label class="block text-sm font-medium text-slate-700 mb-1">Name</label>
+                  <input type="text" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" placeholder="Your name">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
+                  <input type="email" required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent" placeholder="your@email.com">
+                </div>
+                <div>
+                  <label class="block text-sm font-medium text-slate-700 mb-1">Message</label>
+                  <textarea required class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent h-24" placeholder="Your message"></textarea>
+                </div>
+                <button type="submit" class="w-full btn-primary text-white py-2 rounded-lg font-semibold transition-all">Send Message</button>
+              </form>
+            </div>
+          </div>
+          
+          <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="font-display text-2xl font-bold text-slate-800 mb-4">Follow Us</h2>
+            <div class="flex gap-4">
+              ${['Facebook', 'Twitter', 'Instagram', 'LinkedIn'].map(social => `
+                <a href="#" class="w-12 h-12 bg-slate-100 hover:bg-amber-100 rounded-full flex items-center justify-center transition-colors">
+                  <span class="text-xl">📱</span>
+                </a>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      
+      document.getElementById('contact-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        showToast('Thank you! We\'ll get back to you soon.');
+        e.target.reset();
+      });
+    }
+    
+    function renderFAQ() {
+      const faqs = [
+        { q: 'How do I create an account?', a: 'Click on "Sign In" in the top navigation, then select "Register" to create a new account.' },
+        { q: 'Is there a limit to how many books I can borrow?', a: 'No! You can request as many books as you want, but we recommend borrowing one at a time for better organization.' },
+        { q: 'How long can I keep a borrowed book?', a: 'Books can typically be kept for 30 days. Extensions may be available if the book hasn\'t been requested by another member.' },
+        { q: 'Can I return a book early?', a: 'Yes! You can return books anytime. Just visit the library or notify a staff member.' },
+        { q: 'What if I lose or damage a book?', a: 'Please contact us immediately. We have a damage or loss policy to discuss replacement or fees.' },
+        { q: 'Are there late fees?', a: 'We believe in community support. There are no late fees, but we appreciate timely returns.' },
+        { q: 'Can I renew a book?', a: 'Yes, you can renew books if they haven\'t been requested by another member. Contact us for renewals.' },
+        { q: 'How do I search for books?', a: 'Use the search bar on our home page or browse by category. You can also filter by availability and author.' }
+      ];
+      
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-4xl mx-auto px-4 py-12">
+          <button onclick="navigateTo('home')" class="flex items-center gap-2 text-slate-600 hover:text-slate-800 mb-6 transition-colors">
+            <span>←</span> Back to Home
+          </button>
+          
+          <div class="text-center mb-12">
+            <span class="text-7xl">❓</span>
+            <h1 class="font-display text-4xl font-bold text-slate-800 mt-4 mb-4">Frequently Asked Questions</h1>
+            <p class="text-xl text-slate-600">Find answers to common questions</p>
+          </div>
+          
+          <div class="space-y-4">
+            ${faqs.map((faq, i) => `
+              <div class="glass-card rounded-xl overflow-hidden shadow-lg">
+                <button onclick="document.getElementById('faq-answer-${i}').classList.toggle('hidden')" class="w-full p-6 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                  <h3 class="font-semibold text-slate-800 text-left">${faq.q}</h3>
+                  <span class="text-xl text-amber-600">+</span>
+                </button>
+                <div id="faq-answer-${i}" class="hidden border-t border-slate-200 p-6 bg-slate-50">
+                  <p class="text-slate-600">${faq.a}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          
+          <div class="mt-12 glass-card rounded-xl p-8 shadow-xl text-center">
+            <p class="text-slate-600 mb-4">Didn't find your answer?</p>
+            <button onclick="navigateTo('contact')" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold">Contact Support</button>
+          </div>
+        </div>
+      `;
+    }
+    
+    function renderCategoriesPage() {
+      document.getElementById('main-content').innerHTML = `
+        <div class="max-w-7xl mx-auto px-4 py-12">
+          <button onclick="navigateTo('home')" class="flex items-center gap-2 text-slate-600 hover:text-slate-800 mb-6 transition-colors">
+            <span>←</span> Back to Home
+          </button>
+          
+          <div class="text-center mb-12">
+            <span class="text-7xl">🏷️</span>
+            <h1 class="font-display text-4xl font-bold text-slate-800 mt-4 mb-4">All Categories</h1>
+            <p class="text-xl text-slate-600">Browse our collection by genre</p>
+          </div>
+          
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
+            ${categories.map((cat, i) => {
+              const categoryBooks = booksData.filter(b => b.category === cat);
+              const availableCount = categoryBooks.filter(b => getBookAvailability(b.id).available > 0).length;
+              return `
+                <div class="glass-card rounded-2xl p-8 shadow-lg hover:shadow-xl transition-all cursor-pointer animate-fade-in" style="animation-delay: ${0.1 * i}s" onclick="selectedCategory='${cat}';searchQuery='';navigateTo('books')">
+                  <div class="text-6xl mb-4">${getCategoryIcon(cat)}</div>
+                  <h3 class="font-display text-2xl font-bold text-slate-800 mb-2">${cat}</h3>
+                  <p class="text-slate-600 mb-4">${categoryBooks.length} total books</p>
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm text-slate-500">${availableCount} available</span>
+                    <span class="text-amber-600 font-semibold">Browse →</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          
+          <div class="glass-card rounded-2xl p-8 shadow-xl">
+            <h2 class="font-display text-2xl font-bold text-slate-800 mb-6">Category Details</h2>
+            <div class="grid md:grid-cols-2 gap-8">
+              ${categories.map(cat => {
+                const categoryBooks = booksData.filter(b => b.category === cat);
+                return `
+                  <div class="border-b border-slate-200 pb-6">
+                    <h3 class="font-semibold text-slate-800 flex items-center gap-2 mb-2">
+                      <span class="text-2xl">${getCategoryIcon(cat)}</span> ${cat}
+                    </h3>
+                    <p class="text-slate-600 text-sm mb-2">${categoryBooks.slice(0, 3).map(b => b.title).join(', ')}</p>
+                    <button onclick="selectedCategory='${cat}';navigateTo('books')" class="text-amber-600 hover:text-amber-700 text-sm font-semibold">View all ${categoryBooks.length} books →</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    
+    // Initialize the app
+    initApp();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9d3ce60cd6191b7d',t:'MTc3MjA4MjIzNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
